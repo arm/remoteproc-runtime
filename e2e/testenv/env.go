@@ -46,42 +46,34 @@ type Runnable interface {
 type InstalledBin struct {
 	env       Env
 	pathToBin string
-	coverDir  string
-}
-
-func (b InstalledBin) WithCoverageDir(dir string) InstalledBin {
-	b.coverDir = dir
-	return b
-}
-
-func (b InstalledBin) invocation(args []string) (string, []string) {
-	if b.coverDir != "" {
-		return "env", append([]string{"GOCOVERDIR=" + b.coverDir, b.pathToBin}, args...)
-	}
-	return b.pathToBin, args
 }
 
 func (b InstalledBin) Run(args ...string) (stdout, stderr string, err error) {
-	name, args := b.invocation(args)
-	return b.env.RunCommand(name, args...)
+	return b.env.RunCommand(b.pathToBin, args...)
 }
 
 func (b InstalledBin) Command(args ...string) *exec.Cmd {
-	name, args := b.invocation(args)
-	return b.env.Command(name, args...)
+	return b.env.Command(b.pathToBin, args...)
 }
 
 func (b InstalledBin) Path() string {
 	return b.pathToBin
 }
 
-type Sudo InstalledBin
+type Sudo struct {
+	bin      InstalledBin
+	coverDir string
+}
 
-func NewSudo(b InstalledBin) Sudo {
-	return Sudo(b)
+func NewSudo(b InstalledBin, coverDir string) Sudo {
+	return Sudo{bin: b, coverDir: coverDir}
 }
 
 func (s Sudo) Run(args ...string) (stdout, stderr string, err error) {
-	name, args := InstalledBin(s).invocation(args)
-	return s.env.RunCommand("sudo", append([]string{name}, args...)...)
+	cmd := []string{s.bin.pathToBin}
+	if s.coverDir != "" {
+		// Set GOCOVERDIR after sudo so it survives sudo's environment reset.
+		cmd = []string{"env", "GOCOVERDIR=" + s.coverDir, s.bin.pathToBin}
+	}
+	return s.bin.env.RunCommand("sudo", append(cmd, args...)...)
 }
