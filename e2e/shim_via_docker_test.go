@@ -3,6 +3,7 @@ package e2e
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -19,15 +20,15 @@ import (
 func TestDocker(t *testing.T) {
 	rootpathPrefix := filepath.Join("/tmp", "fake-root")
 
+	coverDir := e2eCoverageDir(t)
 	env := testenv.New(t)
 
-	bins, err := repo.BuildBothBins(t.TempDir(), rootpathPrefix, testenv.BuildEnv())
+	runtimeBin, err := repo.BuildRuntimeBin(t.TempDir(), rootpathPrefix, testenv.BuildEnv(), false)
+	require.NoError(t, err)
+	_, err = env.InstallBin(runtimeBin)
 	require.NoError(t, err)
 
-	for _, bin := range bins {
-		_, err := env.InstallBin(bin)
-		require.NoError(t, err)
-	}
+	installDockerShim(t, env, coverDir)
 
 	simulatorBin, err := remoteproc.DownloadSimulator(context.Background())
 	require.NoError(t, err)
@@ -112,6 +113,26 @@ func TestDocker(t *testing.T) {
 		remoteproc.RequireState(t, env, sim.DeviceDir(), "offline")
 		requireRecentFinishOfDockerContainer(t, env, containerID)
 	})
+}
+
+func installDockerShim(t *testing.T, env testenv.Env, coverDir string) {
+	t.Helper()
+
+	bin, err := repo.BuildShimBin(t.TempDir(), testenv.BuildEnv(), coverDir != "")
+	require.NoError(t, err)
+	installed, err := env.InstallBin(bin)
+	require.NoError(t, err)
+	if coverDir == "" {
+		return
+	}
+
+	// containerd starts the shim itself, so it won't inherit the Docker CLI's environment.
+	launcher := filepath.Join(t.TempDir(), repo.ShimBinName)
+	script := fmt.Sprintf("#!/bin/sh\nexport GOCOVERDIR='%s'\nexec '%s' \"$@\"\n",
+		strings.ReplaceAll(coverDir, "'", "'\\''"), installed.Path())
+	require.NoError(t, os.WriteFile(launcher, []byte(script), 0o755))
+	_, err = env.InstallBin(launcher)
+	require.NoError(t, err)
 }
 
 func requireDockerContainerFinished(t *testing.T, env testenv.Env, containerID string) {

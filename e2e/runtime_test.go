@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -21,13 +20,7 @@ import (
 func TestRuntime(t *testing.T) {
 	rootpathPrefix := filepath.Join("/tmp", "fake-root")
 
-	coverDir := os.Getenv("E2E_COVER_DIR")
-	if coverDir != "" {
-		require.Equal(t, "linux", runtime.GOOS, "e2e coverage requires a Linux test host")
-		require.True(t, filepath.IsAbs(coverDir), "E2E_COVER_DIR must be an absolute path")
-		require.NoError(t, os.MkdirAll(coverDir, 0o755))
-	}
-
+	coverDir := e2eCoverageDir(t)
 	env := testenv.New(t)
 
 	runtimeBin, err := repo.BuildRuntimeBin(t.TempDir(), rootpathPrefix, testenv.BuildEnv(), coverDir != "")
