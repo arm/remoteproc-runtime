@@ -65,7 +65,7 @@ jobs:
           go-version-file: 'go.mod'
 
       - name: Run fast tests with coverage
-        run: go test -v -race -covermode=atomic -coverprofile=coverage.out ./internal/...
+        run: go test -v -race -coverprofile=coverage.out ./internal/...
 
       - name: Install podman
         run: sudo apt-get update -qq && sudo apt-get install -y podman
