@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 )
 
-func BuildRuntimeBin(binOutDir string, rootPathPrefix string, env map[string]string) (string, error) {
+func BuildRuntimeBin(binOutDir string, rootPathPrefix string, env map[string]string, cover bool) (string, error) {
 	const binToBuild = "remoteproc-runtime"
 	repoRootDir, err := findRootDir()
 	if err != nil {
@@ -17,12 +17,11 @@ func BuildRuntimeBin(binOutDir string, rootPathPrefix string, env map[string]str
 	toBuild := filepath.Join(repoRootDir, "cmd", binToBuild)
 	rootPathLDFlag := fmt.Sprintf("-X github.com/arm/remoteproc-runtime/internal/rootpath.prefix=%s", rootPathPrefix)
 
-	build := exec.Command(
-		"go", "build",
-		"-ldflags", rootPathLDFlag,
-		"-o", binOut,
-		toBuild,
-	)
+	args := []string{"build", "-ldflags", rootPathLDFlag, "-o", binOut}
+	if cover {
+		args = append(args, "-cover")
+	}
+	build := exec.Command("go", append(args, toBuild)...)
 	build.Env = os.Environ()
 	for k, v := range env {
 		build.Env = append(build.Env, fmt.Sprintf("%s=%s", k, v))
@@ -60,7 +59,7 @@ func BuildShimBin(binOutDir string, env map[string]string) (string, error) {
 }
 
 func BuildBothBins(binOutDir string, rootPathPrefix string, env map[string]string) ([]string, error) {
-	runtime, err := BuildRuntimeBin(binOutDir, rootPathPrefix, env)
+	runtime, err := BuildRuntimeBin(binOutDir, rootPathPrefix, env, false)
 	if err != nil {
 		return nil, err
 	}

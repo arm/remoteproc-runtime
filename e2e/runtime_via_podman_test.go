@@ -19,7 +19,7 @@ func TestPodman(t *testing.T) {
 
 	env := testenv.New(t)
 
-	runtimeBin, err := repo.BuildRuntimeBin(t.TempDir(), rootpathPrefix, testenv.BuildEnv())
+	runtimeBin, err := repo.BuildRuntimeBin(t.TempDir(), rootpathPrefix, testenv.BuildEnv(), false)
 	require.NoError(t, err)
 
 	installedRuntimeBin, err := env.InstallBin(runtimeBin)

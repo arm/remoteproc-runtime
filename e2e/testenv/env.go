@@ -46,29 +46,42 @@ type Runnable interface {
 type InstalledBin struct {
 	env       Env
 	pathToBin string
+	coverDir  string
+}
+
+func (b InstalledBin) WithCoverageDir(dir string) InstalledBin {
+	b.coverDir = dir
+	return b
+}
+
+func (b InstalledBin) invocation(args []string) (string, []string) {
+	if b.coverDir != "" {
+		return "env", append([]string{"GOCOVERDIR=" + b.coverDir, b.pathToBin}, args...)
+	}
+	return b.pathToBin, args
 }
 
 func (b InstalledBin) Run(args ...string) (stdout, stderr string, err error) {
-	return b.env.RunCommand(b.pathToBin, args...)
+	name, args := b.invocation(args)
+	return b.env.RunCommand(name, args...)
 }
 
 func (b InstalledBin) Command(args ...string) *exec.Cmd {
-	return b.env.Command(b.pathToBin, args...)
+	name, args := b.invocation(args)
+	return b.env.Command(name, args...)
 }
 
 func (b InstalledBin) Path() string {
 	return b.pathToBin
 }
 
-type Sudo struct {
-	env       Env
-	pathToBin string
-}
+type Sudo InstalledBin
 
 func NewSudo(b InstalledBin) Sudo {
 	return Sudo(b)
 }
 
 func (s Sudo) Run(args ...string) (stdout, stderr string, err error) {
-	return s.env.RunCommand("sudo", append([]string{s.pathToBin}, args...)...)
+	name, args := InstalledBin(s).invocation(args)
+	return s.env.RunCommand("sudo", append([]string{name}, args...)...)
 }
