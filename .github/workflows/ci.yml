@@ -77,22 +77,33 @@ jobs:
           docker --version || true
           podman --version || true
 
+      - name: Enable e2e coverage
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: echo "E2E_COVER_DIR=$RUNNER_TEMP/e2e-coverage" >> "$GITHUB_ENV"
+
       - name: Run e2e tests
-        run: go test -v -timeout 5m ./e2e/...
+        run: go test -v -count=1 -timeout 5m ./e2e/...
 
       - name: Convert Go coverage to Cobertura XML
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
         run: |
-          # gocover-cobertura v1.5.0
-          go run github.com/boumenot/gocover-cobertura@4afa1205ab3b54ae098dd4724c1657aad10f7484 \
-            -by-files < coverage.out > coverage.xml
+          go tool covdata textfmt -i="$E2E_COVER_DIR" -o coverage-e2e.out
 
-      - name: Save coverage report
+          # gocover-cobertura v1.5.0
+          for report in coverage coverage-e2e; do
+            go run github.com/boumenot/gocover-cobertura@4afa1205ab3b54ae098dd4724c1657aad10f7484 \
+              -by-files < "$report.out" > "$report.xml"
+          done
+
+      - name: Save coverage reports
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: go-coverage
-          path: coverage.xml
+          path: |
+            coverage.xml
+            coverage-e2e.xml
           if-no-files-found: error
 
   upload-coverage:
@@ -114,3 +125,10 @@ jobs:
           file: coverage.xml
           language: Go
           label: code-coverage/go
+
+      - name: Upload e2e coverage to GitHub Code Quality
+        uses: actions/upload-code-coverage@2b21a77928be8d5168c2b9581a67f2adbebacc52 # v1
+        with:
+          file: coverage-e2e.xml
+          language: Go
+          label: code-coverage/go-e2e
