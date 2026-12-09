@@ -84,7 +84,7 @@ jobs:
         run: go test -v -count=1 -timeout 5m ./e2e/...
 
       - name: Convert Go coverage to Cobertura XML
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: env.E2E_COVER_DIR != ''
         shell: bash
         run: |
           go tool covdata textfmt -i="$E2E_COVER_DIR" -o coverage-e2e.out
@@ -96,7 +96,7 @@ jobs:
           done
 
       - name: Save coverage reports
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: env.E2E_COVER_DIR != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: go-coverage
