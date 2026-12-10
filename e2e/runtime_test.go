@@ -20,9 +20,13 @@ import (
 func TestRuntime(t *testing.T) {
 	rootpathPrefix := filepath.Join("/tmp", "fake-root")
 
+	coverDir := e2eCoverageDir(t)
+	if coverDir != "" {
+		t.Setenv("GOCOVERDIR", coverDir)
+	}
 	env := testenv.New(t)
 
-	runtimeBin, err := repo.BuildRuntimeBin(t.TempDir(), rootpathPrefix, testenv.BuildEnv())
+	runtimeBin, err := repo.BuildRuntimeBin(t.TempDir(), rootpathPrefix, testenv.BuildEnv(), coverDir != "")
 	require.NoError(t, err)
 
 	installedRuntime, err := env.InstallBin(runtimeBin)
@@ -146,7 +150,7 @@ func TestRuntime(t *testing.T) {
 	})
 
 	t.Run("proxy process namespacing", func(t *testing.T) {
-		installedRuntimeSudo := testenv.NewSudo(installedRuntime)
+		installedRuntimeSudo := testenv.NewSudo(installedRuntime, coverDir)
 
 		t.Run("creates process in requested namespace when root", func(t *testing.T) {
 			remoteprocName := "lovely-blue-device"

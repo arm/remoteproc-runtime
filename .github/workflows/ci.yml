@@ -13,6 +13,9 @@ on:
         type: string
         default: ''
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
@@ -61,8 +64,8 @@ jobs:
         with:
           go-version-file: 'go.mod'
 
-      - name: Run fast tests
-        run: go test -v -race ./internal/...
+      - name: Run fast tests with coverage
+        run: go test -v -race -coverprofile=coverage.out ./internal/...
 
       - name: Install podman
         run: sudo apt-get update -qq && sudo apt-get install -y podman
@@ -73,5 +76,58 @@ jobs:
           docker --version || true
           podman --version || true
 
+      - name: Enable e2e coverage
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: echo "E2E_COVER_DIR=$RUNNER_TEMP/e2e-coverage" >> "$GITHUB_ENV"
+
       - name: Run e2e tests
-        run: go test -v -timeout 5m ./e2e/...
+        run: go test -v -count=1 -timeout 5m ./e2e/...
+
+      - name: Convert Go coverage to Cobertura XML
+        if: env.E2E_COVER_DIR != ''
+        shell: bash
+        run: |
+          go tool covdata textfmt -i="$E2E_COVER_DIR" -o coverage-e2e.out
+
+          # gocover-cobertura v1.5.0
+          for report in coverage coverage-e2e; do
+            go run github.com/boumenot/gocover-cobertura@4afa1205ab3b54ae098dd4724c1657aad10f7484 \
+              -by-files < "$report.out" > "$report.xml"
+          done
+
+      - name: Save coverage reports
+        if: env.E2E_COVER_DIR != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: go-coverage
+          path: |
+            coverage.xml
+            coverage-e2e.xml
+          if-no-files-found: error
+
+  upload-coverage:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      code-quality: write
+    steps:
+      - name: Download coverage report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: go-coverage
+
+      - name: Upload coverage to GitHub Code Quality
+        uses: actions/upload-code-coverage@2b21a77928be8d5168c2b9581a67f2adbebacc52 # v1
+        with:
+          file: coverage.xml
+          language: Go
+          label: code-coverage/go
+
+      - name: Upload e2e coverage to GitHub Code Quality
+        uses: actions/upload-code-coverage@2b21a77928be8d5168c2b9581a67f2adbebacc52 # v1
+        with:
+          file: coverage-e2e.xml
+          language: Go
+          label: code-coverage/go-e2e

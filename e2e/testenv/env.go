@@ -61,14 +61,19 @@ func (b InstalledBin) Path() string {
 }
 
 type Sudo struct {
-	env       Env
-	pathToBin string
+	bin      InstalledBin
+	coverDir string
 }
 
-func NewSudo(b InstalledBin) Sudo {
-	return Sudo(b)
+func NewSudo(b InstalledBin, coverDir string) Sudo {
+	return Sudo{bin: b, coverDir: coverDir}
 }
 
 func (s Sudo) Run(args ...string) (stdout, stderr string, err error) {
-	return s.env.RunCommand("sudo", append([]string{s.pathToBin}, args...)...)
+	cmd := []string{s.bin.pathToBin}
+	if s.coverDir != "" {
+		// Set GOCOVERDIR after sudo so it survives sudo's environment reset.
+		cmd = []string{"env", "GOCOVERDIR=" + s.coverDir, s.bin.pathToBin}
+	}
+	return s.bin.env.RunCommand("sudo", append(cmd, args...)...)
 }

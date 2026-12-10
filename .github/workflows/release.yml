@@ -20,6 +20,11 @@ permissions:
 
 jobs:
   ci:
+    permissions:
+      contents: read
+      # Reusable workflows cannot request more permissions than their caller grants.
+      # ci.yml needs this for its upload job, which only runs on pushes to main.
+      code-quality: write
     uses: ./.github/workflows/ci.yml
     with:
       checkout-ref: ${{ github.ref }}
