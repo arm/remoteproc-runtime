@@ -89,9 +89,9 @@ jobs:
         run: |
           go tool covdata textfmt -i="$E2E_COVER_DIR" -o coverage-e2e.out
 
-          # gocover-cobertura v1.5.0
+          # gocover-cobertura v1.6.0
           for report in coverage coverage-e2e; do
-            go run github.com/boumenot/gocover-cobertura@4afa1205ab3b54ae098dd4724c1657aad10f7484 \
+            go run github.com/boumenot/gocover-cobertura@46ce4c5a981fd18d04de80b307b7f363d255ee3c \
               -by-files < "$report.out" > "$report.xml"
           done
 
