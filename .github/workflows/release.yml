@@ -22,8 +22,7 @@ jobs:
   ci:
     permissions:
       contents: read
-      # Reusable workflows cannot request more permissions than their caller grants.
-      # ci.yml needs this for its upload job, which only runs on pushes to main.
+      # GitHub checks the called workflow's permissions even when its upload job is skipped.
       code-quality: write
     uses: ./.github/workflows/ci.yml
     with:
