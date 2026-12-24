@@ -55,10 +55,12 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
+    outputs:
+      coverage-artifact-id: ${{ steps.save-coverage.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
         with:
-          ref: ${{ inputs.checkout-ref || github.ref }}
+          ref: ${{ inputs.checkout-ref || github.event.pull_request.head.sha || github.sha }}
 
       - uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6
         with:
@@ -77,14 +79,17 @@ jobs:
           podman --version || true
 
       - name: Enable e2e coverage
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: enable-coverage
+        if: >-
+          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         run: echo "E2E_COVER_DIR=$RUNNER_TEMP/e2e-coverage" >> "$GITHUB_ENV"
 
       - name: Run e2e tests
         run: go test -v -count=1 -timeout 5m ./e2e/...
 
       - name: Convert Go coverage to Cobertura XML
-        if: env.E2E_COVER_DIR != ''
+        if: steps.enable-coverage.outcome == 'success'
         shell: bash
         run: |
           go tool covdata textfmt -i="$E2E_COVER_DIR" -o coverage-e2e.out
@@ -96,7 +101,8 @@ jobs:
           done
 
       - name: Save coverage reports
-        if: env.E2E_COVER_DIR != ''
+        id: save-coverage
+        if: steps.enable-coverage.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: go-coverage
@@ -106,8 +112,8 @@ jobs:
           if-no-files-found: error
 
   upload-coverage:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: test
+    if: needs.test.outputs.coverage-artifact-id != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -116,7 +122,7 @@ jobs:
       - name: Download coverage report
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: go-coverage
+          artifact-ids: ${{ needs.test.outputs.coverage-artifact-id }}
 
       - name: Upload coverage to GitHub Code Quality
         uses: actions/upload-code-coverage@2b21a77928be8d5168c2b9581a67f2adbebacc52 # v1
